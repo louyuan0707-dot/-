@@ -63,6 +63,7 @@ LATIN_CODES = {
 NO_SPACE_PROFILES = {"ja", "zh-hant"}
 CLAUSE_END_RE = re.compile(r"(?<=[.!?…。！？；;，,、])")
 MAX_SUBTITLE_LINES = 2
+STRIPPED_SUBTITLE_PUNCTUATION = frozenset(":：.。，,？！?！!")
 
 
 def normalize_language(language: str) -> str:
@@ -96,7 +97,7 @@ def profile_for_language(language: str) -> dict:
 
 
 def font_search_roots() -> list[Path]:
-    roots = [Path(r"C:\Windows\Fonts")]
+    roots = [Path(r"C:\\Windows\\Fonts")]
     local_app_data = Path.home() / "AppData" / "Local"
     roots.append(local_app_data / "Microsoft" / "Windows" / "Fonts")
     return roots
@@ -187,7 +188,7 @@ def wrap_lines(text: str, profile: dict) -> list[str]:
 def split_and_wrap_cue(cue: dict, profile: dict) -> list[dict]:
     cue_text = str(cue.get("text", ""))
     if profile.get("no_punctuation"):
-        cue_text = "".join(" " if unicodedata.category(char).startswith("P") else char for char in cue_text)
+        cue_text = "".join(" " if char in STRIPPED_SUBTITLE_PUNCTUATION else char for char in cue_text)
     lines = wrap_lines(cue_text, profile)
     if not lines:
         return []
@@ -223,9 +224,9 @@ def validate_cues(cues: list[dict], profile: dict) -> None:
                 f"Subtitle cue {cue_id} has {len(lines)} lines; maximum is {MAX_SUBTITLE_LINES}"
             )
         if profile.get("no_punctuation") and any(
-            unicodedata.category(char).startswith("P") for char in str(cue.get("text", ""))
+            char in STRIPPED_SUBTITLE_PUNCTUATION for char in str(cue.get("text", ""))
         ):
-            raise ValueError(f"Subtitle cue {cue_id} contains punctuation")
+            raise ValueError(f"Subtitle cue {cue_id} contains sentence punctuation")
         for line in lines:
             units = display_units(line.strip())
             if units > max_units:
