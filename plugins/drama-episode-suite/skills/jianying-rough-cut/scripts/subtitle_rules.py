@@ -64,6 +64,7 @@ NO_SPACE_PROFILES = {"ja", "zh-hant"}
 CLAUSE_END_RE = re.compile(r"(?<=[.!?…。！？；;，,、])")
 MAX_SUBTITLE_LINES = 2
 STRIPPED_SUBTITLE_PUNCTUATION = frozenset(":：.。，,？！?！!")
+ENGLISH_SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])(?:\s+|(?=[A-Z]))")
 
 
 def normalize_language(language: str) -> str:
@@ -91,7 +92,7 @@ def profile_for_language(language: str) -> dict:
     key = normalize_language(language)
     profile = {"key": key, **PROFILES[key]}
     if (language or "").strip().replace("_", "-").casefold().split("-", 1)[0] == "en":
-        profile["max_line_units"] = 16
+        profile["max_line_units"] = 20
         profile["no_punctuation"] = True
     return profile
 
@@ -188,26 +189,35 @@ def wrap_lines(text: str, profile: dict) -> list[str]:
 def split_and_wrap_cue(cue: dict, profile: dict) -> list[dict]:
     cue_text = str(cue.get("text", ""))
     if profile.get("no_punctuation"):
-        cue_text = "".join(" " if char in STRIPPED_SUBTITLE_PUNCTUATION else char for char in cue_text)
-    lines = wrap_lines(cue_text, profile)
-    if not lines:
+        pieces = [part.strip() for part in ENGLISH_SENTENCE_SPLIT_RE.split(cue_text) if part.strip()]
+    else:
+        pieces = [cue_text]
+    rendered: list[tuple[str, int]] = []
+    for piece in pieces:
+        if profile.get("no_punctuation"):
+            piece = "".join(" " if char in STRIPPED_SUBTITLE_PUNCTUATION else char for char in piece)
+        lines = wrap_lines(piece, profile)
+        groups = [
+            lines[index:index + MAX_SUBTITLE_LINES]
+            for index in range(0, len(lines), MAX_SUBTITLE_LINES)
+        ]
+        rendered.extend(
+            ("\n".join(group), max(1, sum(display_units(line) for line in group)))
+            for group in groups
+        )
+    if not rendered:
         return []
-    groups = [
-        lines[index:index + MAX_SUBTITLE_LINES]
-        for index in range(0, len(lines), MAX_SUBTITLE_LINES)
-    ]
     start = float(cue["start"])
     end = float(cue["end"])
-    if len(groups) == 1:
-        return [{**cue, "text": "\n".join(groups[0])}]
-    weights = [max(1, sum(display_units(line) for line in group)) for group in groups]
-    total = sum(weights)
+    if len(rendered) == 1:
+        return [{**cue, "text": rendered[0][0]}]
+    total = sum(weight for _, weight in rendered)
     output: list[dict] = []
     cursor = start
-    for index, (group, weight) in enumerate(zip(groups, weights)):
-        group_end = end if index == len(groups) - 1 else cursor + (end - start) * weight / total
-        output.append({**cue, "start": cursor, "end": group_end, "text": "\n".join(group)})
-        cursor = group_end
+    for index, (text, weight) in enumerate(rendered):
+        item_end = end if index == len(rendered) - 1 else cursor + (end - start) * weight / total
+        output.append({**cue, "start": cursor, "end": item_end, "text": text})
+        cursor = item_end
     return output
 
 
