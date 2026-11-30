@@ -16,7 +16,7 @@ MUTE = "MUTE_USE_MASTER_VO"
 PRESERVE = "PRESERVE_SOURCE_AUDIO"
 DIALOGUE = "DIALOGUE_USE_VIDEO_AUDIO"
 NARRATION = "NARRATION_USE_MASTER_VO"
-SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?。！？…])\s+")
+SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?。！？…])(?:\s+|(?=[A-Z]))")
 
 
 def load_json(path: Path) -> dict:
@@ -43,7 +43,7 @@ def write_srt(path: Path, cues: list[dict]) -> None:
     path.write_text("\n\n".join(blocks) + "\n", encoding="utf-8-sig")
 
 
-def split_short_semantic_cues(cue: dict, max_units: int = 28) -> list[dict]:
+def split_short_semantic_cues(cue: dict, max_units: int = 40) -> list[dict]:
     """Split long Latin-script captions into reference-like phrase-sized timed cues."""
     text = str(cue.get("text", "")).strip()
     if not text or display_units(text) <= max_units:
