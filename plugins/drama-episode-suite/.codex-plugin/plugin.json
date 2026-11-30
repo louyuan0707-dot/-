@@ -1,10 +1,8 @@
 {
   "name": "drama-episode-suite",
-  "version": "1.1.0+codex.20261125",
+  "version": "1.1.1+codex.20261130",
   "description": "Control multi-episode Dreama storyboards and Jianying rough cuts with source-grounded checks and per-episode handoff.",
-  "author": {
-    "name": "Personal"
-  },
+  "author": { "name": "Personal" },
   "skills": "./skills/",
   "interface": {
     "displayName": "短剧分镜剪辑总控",
